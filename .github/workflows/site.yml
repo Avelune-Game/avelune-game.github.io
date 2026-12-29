@@ -1,0 +1,38 @@
+name: Publish game
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Unpack
+        id: unpack
+        run: |
+          cat game-part-*.bin > /tmp/game.zip || true
+          if unzip -tqq /tmp/game.zip; then
+            unzip -q /tmp/game.zip -d site
+            test -f site/index.html
+            echo "ready=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "Waiting for the rest of the parts"
+          fi
+      - uses: actions/upload-pages-artifact@v4
+        if: steps.unpack.outputs.ready == 'yes'
+        with:
+          path: site
+      - id: deploy
+        if: steps.unpack.outputs.ready == 'yes'
+        uses: actions/deploy-pages@v4
